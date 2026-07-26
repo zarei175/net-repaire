@@ -1,0 +1,197 @@
+حتماً. این مرحله را طوری می‌گویم که مستقیم بتوانی انجامش بدهی.
+
+هدف این مرحله
+می‌خواهیم برای DISM /RestoreHealth یک repair source معتبر بدهیم، چون لاگ تو نشان داده تعمیر آنلاین با خطای 0x800f081f شکست خورده و source files پیدا نشده‌اند. مایکروسافت هم می‌گوید برای RestoreHealth می‌توانی با /Source یک منبع محلی مثل mounted image، WIM file یا SxS folder بدهی، و با /LimitAccess جلوی استفاده از Windows Update را بگیری. Microsoft Learn Microsoft Learn
+
+بخش 1: اول مشخصات دقیق ویندوز فعلی را دربیاور
+قبل از دانلود ISO، باید این 4 چیز را بدانیم:
+
+نسخه ویندوز: Windows 11 یا 10
+ادیشن: Home / Pro / Enterprise / Education
+معماری: معمولاً x64
+زبان نصب
+این دستورات را در Command Prompt یا PowerShell با Run as Administrator بزن:
+Copywinver
+DISM /Online /Get-CurrentEdition
+systeminfo | findstr /B /C:"OS Name" /C:"OS Version" /C:"System Type"
+dism /online /Get-Intl
+چیزی که باید از خروجی‌ها برداری
+از winver یا systeminfo:
+مثلاً Windows 11
+بیلد فعلی تو طبق خروجی قبلی: 10.0.22621.6060
+از DISM /Online /Get-CurrentEdition:
+مثلاً Professional یا Core
+از System Type:
+معمولاً x64-based PC
+از Get-Intl:
+زبان نصب/سیستم را ببین، مثلاً en-US
+نکته مهم انتخاب ISO
+برای repair، سورس باید تا جای ممکن با سیستم فعلی تو match باشد:
+
+همان Windows major version
+همان edition
+همان language
+همان architecture
+و بهتر است منبع repair به‌روز باشد؛ مایکروسافت می‌گوید repair source را current نگه دار و اگر OS مقصد از source جدیدتر باشد، repair ممکن است fail شود. Microsoft Learn
+بخش 2: ISO مناسب را از مایکروسافت بگیر
+اگر سیستم تو Windows 11 است، از صفحه رسمی مایکروسافت برو:
+
+Download Windows 11
+مایکروسافت برای ساخت installation media یا ISO هم به همین مسیر ارجاع می‌دهد. Microsoft Support
+
+دو روش داری
+روش پیشنهادی 1: دانلود مستقیم ISO
+در همان صفحه:
+
+بخش Download Windows 11 Disk Image (ISO) را پیدا کن
+زبان را دقیقاً مطابق زبان ویندوز فعلی انتخاب کن
+ISO را دانلود کن
+روش پیشنهادی 2: Media Creation Tool
+اگر ISO مستقیم نگرفتی:
+
+در همان صفحه روی Create Windows 11 Installation Media برو
+MediaCreationTool.exe را دانلود و اجرا کن
+گزینه ساخت ISO را انتخاب کن
+مایکروسافت می‌گوید Media Creation Tool برای ساخت installation media یا ISO رسمی استفاده می‌شود. Microsoft Support
+
+بخش 3: ISO را Mount کن
+بعد از دانلود ISO:
+
+
+روی فایل ISO راست‌کلیک کن
+Mount را بزن
+یک درایو جدید مثل D: یا E: ظاهر می‌شود
+فرض می‌کنیم ISO روی D: mount شده.
+
+حالا این را چک کن:
+
+Copydir D:\sources
+دنبال یکی از این دو فایل بگرد:
+
+install.wim
+install.esd
+بیشتر ISOهای جدید معمولاً install.esd دارند، نه install.wim.
+
+بخش 4: ادیشن فعلی ویندوزت را دقیق مشخص کن
+این دستور را بزن:
+
+CopyDISM /Online /Get-CurrentEdition
+خروجی‌های رایج
+Core = معمولاً Windows Home
+Professional = Windows Pro
+Enterprise
+Education
+این مهم‌ترین چیزی است که index را بر اساس آن انتخاب می‌کنیم.
+
+بخش 5: index درست install.wim یا install.esd را پیدا کن
+مایکروسافت می‌گوید برای فایل WIM باید image موردنظر را با index مشخص کنی؛ هم DISM /Get-WimInfo و هم Get-WindowsImage برای دیدن indexها مناسب‌اند. Microsoft Learn Microsoft Learn
+
+اگر فایل install.wim داری:
+CopyDISM /Get-WimInfo /WimFile:D:\sources\install.wim
+اگر فایل install.esd داری:
+CopyDISM /Get-WimInfo /WimFile:D:\sources\install.esd
+نمونه خروجی فرضی
+ممکن است چیزی شبیه این ببینی:
+
+Index : 1 → Windows 11 Home
+Index : 6 → Windows 11 Pro
+یا:
+
+Index : 1 → Windows 11 Pro
+Index : 2 → Windows 11 Home
+...
+قانون انتخاب index
+اگر Get-CurrentEdition گفته Professional → ایندکسی را انتخاب کن که اسمش Windows 11 Pro باشد
+اگر Core → ایندکس Windows 11 Home
+اگر Enterprise → ایندکس Windows 11 Enterprise
+بخش 6: دستور دقیق DISM را اجرا کن
+حالا بر اساس نوع فایل، یکی از این دو دستور را بزن.
+
+حالت A: اگر install.wim داری
+فرض کنیم:
+
+درایو mount شده = D:
+index درست = 6
+دستور:
+
+CopyDISM /Online /Cleanup-Image /RestoreHealth /Source:WIM:D:\sources\install.wim:6 /LimitAccess
+حالت B: اگر install.esd داری
+فرض کنیم:
+
+درایو mount شده = D:
+index درست = 6
+دستور:
+
+CopyDISM /Online /Cleanup-Image /RestoreHealth /Source:ESD:D:\sources\install.esd:6 /LimitAccess
+مایکروسافت صراحتاً می‌گوید برای repair می‌توانی /Source بدهی و /LimitAccess استفاده کنی تا Windows Update به‌عنوان source استفاده نشود. همچنین برای WIM باید prefix Wim: و index مشخص شود. Microsoft Learn Microsoft Learn
+
+بخش 7: بعد از DISM، حتماً SFC را اجرا کن
+اگر DISM با موفقیت تمام شد، بلافاصله این را بزن:
+
+Copysfc /scannow
+مایکروسافت هم ترتیب کلی repair را این‌طور می‌گوید: اول DISM، بعد SFC. Microsoft Support
+
+بخش 8: بعد از آن ری‌استارت و تست
+سیستم را ری‌استارت کن و بعد این‌ها را تست کن:
+
+CopyResolve-DnsName google.com
+nslookup google.com
+ping google.com
+اگر repair درست انجام شده باشد، احتمال خوبی هست که stack ویندوز هم برگردد.
+
+مسیر پیشنهادی عملی برای تو
+با توجه به اطلاعاتی که تا الآن داریم، من این ترتیب را پیشنهاد می‌کنم:
+
+قدم 1
+این 4 دستور را اجرا کن و فقط خروجی‌شان را نگه دار:
+
+CopyDISM /Online /Get-CurrentEdition
+systeminfo | findstr /B /C:"OS Name" /C:"OS Version" /C:"System Type"
+dism /online /Get-Intl
+winver
+قدم 2
+از مایکروسافت ISO رسمی Windows 11 بگیر:
+
+Download Windows 11
+قدم 3
+ISO را Mount کن و بزن:
+
+Copydir D:\sources
+قدم 4
+بسته به اینکه install.wim یا install.esd داری:
+
+CopyDISM /Get-WimInfo /WimFile:D:\sources\install.wim
+یا
+
+CopyDISM /Get-WimInfo /WimFile:D:\sources\install.esd
+قدم 5
+index مطابق edition خودت را انتخاب کن
+
+قدم 6
+فرمان repair را اجرا کن:
+
+CopyDISM /Online /Cleanup-Image /RestoreHealth /Source:WIM:D:\sources\install.wim:INDEX /LimitAccess
+یا:
+
+CopyDISM /Online /Cleanup-Image /RestoreHealth /Source:ESD:D:\sources\install.esd:INDEX /LimitAccess
+قدم 7
+بعد:
+
+Copysfc /scannow
+اگر DISM باز هم خطا داد
+اگر دوباره fail شد، سه علت رایج داریم:
+
+ISO از نظر edition/language با ویندوز فعلی match نیست
+index اشتباه انتخاب شده
+خرابی سیستم عمیق‌تر است و باید بروی سراغ in-place reinstall
+مایکروسافت الآن یک راه رسمی ساده‌تر هم دارد:
+Settings > System > Recovery > Fix problems using Windows Update > Reinstall now
+این روش همان نسخه فعلی ویندوز را دوباره نصب می‌کند و apps, files, settings را نگه می‌دارد. اگر DISM/SFC کامل حل نکردند، این بهترین مرحله بعدی است. Microsoft Support
+
+اگر خواستی، در پیام بعدی یک کار خیلی سریع انجام می‌دهیم:
+تو فقط خروجی این سه چیز را بفرست:
+
+DISM /Online /Get-CurrentEdition
+dism /online /Get-Intl
+DISM /Get-WimInfo /WimFile:D:\sources\install.wim یا .esd
+من همان‌جا index دقیق و فرمان نهایی آمادهٔ کپی‌پیست را برایت می‌نویسم.
